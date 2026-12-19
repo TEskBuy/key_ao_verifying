@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: kyc, POSTGRES_PASSWORD: kyc, POSTGRES_DB: vpaykyc }
+    volumes: [pgdata:/var/lib/postgresql/data]
+  api:
+    build: .
+    env_file: .env
+    environment:
+      KYC_DATABASE_URL: postgresql+psycopg://kyc:kyc@db:5432/vpaykyc
+      KYC_STORAGE_DIR: /srv/data/assets
+    volumes: [assets:/srv/data]
+    ports: ["8000:8000"]
+    depends_on: [db]
+volumes: { pgdata: {}, assets: {} }
