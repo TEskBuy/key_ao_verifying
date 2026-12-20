@@ -5,10 +5,10 @@ from datetime import timedelta
 from app import totp
 from app.models import MfaChallenge, StaffSession, utcnow
 from app.retention import run_maintenance
-from .conftest import ADMIN, PNG, new_tenant, run_flow
+from .conftest import ADMIN, PNG, db_url, new_tenant, run_flow
 from .test_phase4 import PW, REASON, login, mk_staff
 
-NOW = lambda: int(time.time() // 30)
+NOW = lambda: int(totp._now() // 30)
 
 
 # ---------- TOTP ----------
@@ -248,7 +248,7 @@ def test_delivery_rechecks_url_and_blocks_internal_target(tmp_path, fakes):
     from app.providers.registry import OfficialRegistry, SandboxRegistry
     sent = []
     transport = httpx.MockTransport(lambda req: (sent.append(str(req.url)), httpx.Response(200))[1])
-    s = Settings(require_mfa=False, database_url=f"sqlite:///{tmp_path}/w.db", master_key="m" * 40, admin_key="admin-key-for-tests", storage_dir=str(tmp_path / "a"))
+    s = Settings(require_mfa=False, database_url=db_url(tmp_path, "w.db"), master_key="m" * 40, admin_key="admin-key-for-tests", storage_dir=str(tmp_path / "a"))
     c = TestClient(create_app(s, Providers(fakes, fakes, fakes, SandboxRegistry(), OfficialRegistry(), fakes), http_transport=transport))
     t, h = new_tenant(c, webhook_url="https://8.8.8.8/hook")
     db = c.app.state.SessionLocal()

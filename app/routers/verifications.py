@@ -3,6 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, Request, UploadFile
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import audit
@@ -62,7 +63,15 @@ def create_verification(body: CreateVerification, request: Request, tenant: Tena
                      consent_biometric=body.consent_biometric,
                      consent_at=utcnow() if body.consent_biometric else None)
     db.add(v)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:  # pedido simultaneo com a mesma Idempotency-Key: o outro ganhou a corrida
+        db.rollback()
+        existing = db.scalar(select(Verification).where(Verification.tenant_id == tenant.id,
+                                                         Verification.idempotency_key == idempotency_key)) if idempotency_key else None
+        if existing:
+            return to_out(existing)
+        raise
     audit.append(db, tenant.id, f"tenant:{tenant.id}", "verification_created", v.id,
                  {"consent_biometric": body.consent_biometric})
     db.commit()

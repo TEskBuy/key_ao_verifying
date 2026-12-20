@@ -10,7 +10,7 @@ A VPay é apenas um cliente (tenant): tem a sua API key, quota e dados isolados,
 | Multi-tenant (API keys, quotas, rate limit, isolamento) | SDK mobile de captura (ver especificação abaixo) |
 | Máquina de estados da verificação | Calibração do OCR e da qualidade com BIs reais |
 | Upload cifrado (chave derivada por tenant) | Consentimento biométrico obrigatório | Calibração de face match e prova de vida com dados reais |
-| Motor de comparação e de decisão (política versionada) | SSO, âmbito por instituição, rotação da chave mestra, migrações, Redis |
+| Motor de comparação e de decisão (política versionada) | SSO, âmbito por instituição, KMS/HSM, Redis para limites partilhados |
 | Auditoria append-only encadeada por hash | Integração oficial (`OfficialRegistry`) |
 | Webhooks assinados (HMAC + anti-replay) | Migrações (Alembic), Redis, KMS |
 | Retenção/eliminação de imagens | |
@@ -40,7 +40,8 @@ cp .env.example .env            # defina KYC_MASTER_KEY e KYC_ADMIN_KEY
 pip install -r requirements.txt
 set -a; source .env; set +a
 uvicorn app.main:create_app --factory --port 8000   # docs interactivos em /docs
-pytest                                              # 96 testes
+pytest                                              # 113 testes (107 em SQLite; 6 só correm em PostgreSQL)
+KYC_TEST_PG=1 pytest                                # os mesmos contra PostgreSQL real (pip install -r requirements-dev.txt)
 cd tests/ui && npm install && bash run.sh           # interface do painel em jsdom (36 verificações)
 # OCR precisa do binário `tesseract` (e idioma `por`): apt install tesseract-ocr tesseract-ocr-por
 ```
@@ -198,4 +199,24 @@ pelo cabeçalho antes de descodificar (40 MP); limites de tamanho por ficheiro, 
 `docs/security-review.md` (o que está tratado e testado, e o que continua em aberto). CI em `.github/workflows/ci.yml`.
 
 **O que continua por fazer e é decisivo:** teste de intrusão externo, calibração com dados reais com taxas de erro medidas,
-rotação da chave mestra, migrações e teste em PostgreSQL, e o parecer jurídico sobre alojamento e retenção. A lista completa está em `docs/security-review.md`.
+testes de carga e de recuperação em PostgreSQL, chave mestra num KMS/HSM, e o parecer jurídico sobre alojamento e retenção. A lista completa está em `docs/security-review.md`.
+
+### Rotação da chave mestra
+```bash
+python -m app.rekey generate-key                 # 1. nova chave (guarde-a no cofre)
+# 2. KYC_MASTER_KEY=<nova>  KYC_MASTER_KEY_PREVIOUS=<antiga>  e reiniciar (tudo continua legível)
+python -m app.rekey status                       # 3. quantos itens ainda estão na chave antiga
+python -m app.rekey rekey --dry-run              # 4. ensaio
+python -m app.rekey rekey                        # 5. recifra (atómico, idempotente, retomável)
+python -m app.rekey status                       # 6. 0 pendentes e 0 falhas: retirar KYC_MASTER_KEY_PREVIOUS
+```
+Recifra imagens, segredos de webhook e segredos 2FA. Testado: depois da recifragem, a chave antiga sozinha já não decifra nada.
+Não protege cópias de segurança antigas nem dados já exfiltrados (ver `docs/operations.md`).
+
+### Base de dados: PostgreSQL e migrações
+- Toda a suite corre também contra **PostgreSQL real** (`KYC_TEST_PG=1`), um schema por teste, e há testes só de PostgreSQL para concorrência.
+- Esses testes apanharam um **bug real**: dois pedidos simultâneos com a mesma `Idempotency-Key` faziam um deles falhar com erro 500.
+  Corrigido (o perdedor devolve o caso do vencedor).
+- Esquema gerido por **Alembic** (`migrations/`). Em produção: `KYC_AUTO_CREATE_TABLES=false` e `alembic upgrade head` antes de arrancar;
+  o serviço recusa arrancar com o esquema desactualizado. Um teste falha se os modelos e as migrações divergirem.
+- Índices para a listagem do painel e para a cadeia de auditoria por instituição.

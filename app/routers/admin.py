@@ -100,3 +100,10 @@ def activate_tenant(tid: str, db: Session = Depends(get_db)):
     audit.append(db, None, "admin", "tenant_activated", None, {"tenant_id": tid})
     db.commit()
     return {"id": t.id, "active": True}
+
+
+@router.get("/keys/status", summary="Estado da rotação da chave mestra (só leitura)")
+def keys_status(request: Request):
+    """Quantos itens ainda dependem de uma chave anterior. A recifragem faz-se por linha de comandos: `python -m app.rekey rekey`."""
+    from ..rekey import run
+    return run(request.app.state, write=False)

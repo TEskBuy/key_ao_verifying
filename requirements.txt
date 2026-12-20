@@ -10,5 +10,6 @@ pytesseract>=0.3.10
 dlib-bin>=19.24            # dlib pre-compilado (usar `dlib` se compilar a partir do codigo)
 face_recognition_models>=0.1.0
 setuptools<81              # face_recognition_models usa pkg_resources
-# producao: psycopg[binary]>=3.1  (PostgreSQL)
+alembic>=1.13
+psycopg[binary]>=3.1        # driver PostgreSQL
 pytest>=8

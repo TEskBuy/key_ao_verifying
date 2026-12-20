@@ -28,7 +28,7 @@ advogado que os confirme e escreva-os na secção «Contactos e prazos» antes d
 | Conta de operador comprometida | Painel, Equipa, «Desactivar» (revoga as sessões); `POST /panel/staff/{id}/reset-mfa` se perdeu o telemóvel |
 | Suspeita sobre vários operadores | Desactivar todos, excepto um administrador de confiança; mudar `KYC_ADMIN_KEY` e reiniciar |
 | Chave de arranque `KYC_ADMIN_KEY` exposta | Mudar no gestor de segredos e reiniciar; rever a auditoria à procura de `tenant_created` e `staff_created` |
-| Chave mestra `KYC_MASTER_KEY` exposta | Ver «Rotação da chave mestra» em `operations.md`. **Sem rotação as imagens cifradas ficam legíveis a quem tenha os ficheiros** |
+| Chave mestra `KYC_MASTER_KEY` exposta | Rotação imediata (`python -m app.rekey`, 6 passos em `operations.md`). **Atenção:** quem já copiou ficheiros e a chave antiga continua a conseguir lê-los; avalie o que foi levado e notifique em conformidade |
 | Webhooks a serem usados para atacar a rede interna | O sistema já bloqueia destinos privados (`webhook_blocked` na auditoria); reveja o URL da instituição |
 
 Guarde as provas **antes** de apagar nada: exporte os registos relevantes (`GET /panel/audit?...`) e os logs de acesso.

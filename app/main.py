@@ -16,6 +16,7 @@ from .config import Settings
 from .errors import ApiError
 from .models import Base
 from .providers import Providers
+from .schema import check_schema_current
 from .ratelimit import RateLimiter
 from .retention import run_maintenance
 from .routers import admin, panel, verifications
@@ -53,13 +54,18 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
 
     app = FastAPI(title="VPay KYC API", version="0.1.0", description=DESCRIPTION, lifespan=lifespan)
 
-    kwargs = {"connect_args": {"check_same_thread": False}} if settings.database_url.startswith("sqlite") else {}
+    kwargs = ({"connect_args": {"check_same_thread": False}} if settings.database_url.startswith("sqlite")
+              else {"pool_pre_ping": True, "pool_size": 5, "max_overflow": 5})
     engine = create_engine(settings.database_url, **kwargs)
-    Base.metadata.create_all(engine)  # dev; em producao usar migracoes (Alembic)
+    app.state.engine = engine
+    if settings.auto_create_tables:
+        Base.metadata.create_all(engine)       # desenvolvimento e testes
+    else:
+        check_schema_current(engine)           # producao: recusa arrancar se faltarem migracoes
 
     app.state.settings = settings
     app.state.SessionLocal = sessionmaker(engine, expire_on_commit=False)
-    app.state.store = EncryptedStore(settings.storage_dir, settings.master_key)
+    app.state.store = EncryptedStore(settings.storage_dir, settings.master_key, settings.previous_master_keys)
     app.state.providers = providers or Providers.default()
     app.state.limiter = RateLimiter(settings.rate_limit_per_minute)
     app.state.http_transport = http_transport

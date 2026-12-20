@@ -1,0 +1,2 @@
+-r requirements.txt
+pgserver>=0.1   # PostgreSQL embebido, so para testes (KYC_TEST_PG=1)

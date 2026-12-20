@@ -1,4 +1,6 @@
 import os
+import tempfile
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,6 +14,31 @@ from app.quality import QualityReport
 from app.providers.registry import OfficialRegistry, SandboxRegistry
 
 ADMIN = {"X-Admin-Key": "admin-key-for-tests"}
+
+# Com KYC_TEST_PG=1 toda a suite corre contra um PostgreSQL real (embebido via `pgserver`), um schema por teste.
+_PG: dict = {}
+_URLS: dict = {}
+
+
+def pg_server():
+    if "srv" not in _PG:
+        import pgserver
+        _PG["srv"] = pgserver.get_server(tempfile.mkdtemp())
+        _PG["host"] = _PG["srv"].get_uri().split("host=")[1]
+    return _PG["srv"]
+
+
+def db_url(tmp_path, name: str = "t.db") -> str:
+    """URL da base de dados do teste. Chamadas com o mesmo (tmp_path, name) partilham a mesma base (ex.: rotacao de chaves)."""
+    if os.environ.get("KYC_TEST_PG") != "1":
+        return f"sqlite:///{tmp_path}/{name}"
+    key = (str(tmp_path), name)
+    if key not in _URLS:
+        srv = pg_server()
+        schema = "t_" + uuid.uuid4().hex[:12]
+        srv.psql(f"CREATE SCHEMA {schema};")
+        _URLS[key] = f"postgresql+psycopg://postgres:@/postgres?host={_PG['host']}&options=-csearch_path%3D{schema}"
+    return _URLS[key]
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 200
 
 GOOD_OCR = {"full_name": "Utilizador Teste Um", "bi_number": "000000001LA001", "birth_date": "1990-01-01",
@@ -43,13 +70,19 @@ def fakes():
 
 @pytest.fixture
 def make_client(tmp_path, fakes):
+    made = []
+
     def _make(real_providers=False, **kw):
-        s = Settings(**{"require_mfa": False, **kw}, database_url=f"sqlite:///{tmp_path}/t.db", master_key="m" * 40,
+        s = Settings(**{"require_mfa": False, **kw}, database_url=db_url(tmp_path), master_key="m" * 40,
                      admin_key="admin-key-for-tests", storage_dir=str(tmp_path / "assets"))
         p = (Providers(UnconfiguredOcr(), UnconfiguredFace(), UnconfiguredLiveness(), SandboxRegistry(), OfficialRegistry(), fakes)
              if real_providers else Providers(fakes, fakes, fakes, SandboxRegistry(), OfficialRegistry(), fakes))
-        return TestClient(create_app(s, p))
-    return _make
+        c = TestClient(create_app(s, p))
+        made.append(c)
+        return c
+    yield _make
+    for c in made:
+        c.app.state.engine.dispose()
 
 
 @pytest.fixture
@@ -74,3 +107,10 @@ def run_flow(client, h, consent=True):
         return vid, r
     r = client.post(f"/v1/verifications/{vid}/submit", headers=h)
     return vid, r
+
+
+@pytest.fixture(autouse=True)
+def frozen_totp_clock(monkeypatch):
+    """Relogio do TOTP congelado a meio de um passo de 30 s: os testes de 2FA nao dependem de quando correm."""
+    from app import totp
+    monkeypatch.setattr(totp, "_now", lambda: 1_700_000_015.0)

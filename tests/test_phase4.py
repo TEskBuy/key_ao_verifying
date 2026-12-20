@@ -8,7 +8,7 @@ from app.main import create_app
 from app.providers import Providers
 from app.providers.registry import OfficialRegistry, SandboxRegistry
 from app.security import verify_webhook
-from .conftest import ADMIN, PNG, new_tenant, run_flow
+from .conftest import ADMIN, PNG, db_url, new_tenant, run_flow
 
 PW = "correct-horse-battery"
 REASON = "Rosto não coincide claramente com a foto do documento."
@@ -233,7 +233,7 @@ def test_manual_decision_sends_signed_webhook_without_personal_data(tmp_path, fa
     from app.providers.base import UnconfiguredFace  # noqa
     got = []
     t = httpx.MockTransport(lambda req: (got.append((req.content, req.headers["X-VPayKYC-Signature"], req.headers["X-VPayKYC-Event"])), httpx.Response(200))[1])
-    s = Settings(require_mfa=False, database_url=f"sqlite:///{tmp_path}/p.db", master_key="m" * 40, admin_key="admin-key-for-tests", storage_dir=str(tmp_path / "a"))
+    s = Settings(require_mfa=False, database_url=db_url(tmp_path, "p.db"), master_key="m" * 40, admin_key="admin-key-for-tests", storage_dir=str(tmp_path / "a"))
     c = TestClient(create_app(s, Providers(fakes, fakes, fakes, SandboxRegistry(), OfficialRegistry(), fakes), http_transport=t))
     tenant, h = new_tenant(c, webhook_url="https://8.8.8.8/hook")
     fakes.face = 0.3

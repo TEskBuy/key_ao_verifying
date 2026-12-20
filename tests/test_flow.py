@@ -3,7 +3,7 @@ import json
 from app import audit
 from app.models import AuditEvent
 from app.security import sign_webhook, verify_webhook
-from .conftest import ADMIN, PNG, new_tenant, run_flow
+from .conftest import ADMIN, PNG, db_url, new_tenant, run_flow
 
 
 def state(client, h, vid):
@@ -180,7 +180,7 @@ def test_webhook_delivered_and_signed(tmp_path, fakes):
         received.append((request.content, request.headers["X-VPayKYC-Signature"]))
         return httpx.Response(200)
 
-    s = Settings(require_mfa=False, database_url=f"sqlite:///{tmp_path}/w.db", master_key="m" * 40, admin_key="admin-key-for-tests",
+    s = Settings(require_mfa=False, database_url=db_url(tmp_path, "w.db"), master_key="m" * 40, admin_key="admin-key-for-tests",
                  storage_dir=str(tmp_path / "a"))
     c = TestClient(create_app(s, Providers(fakes, fakes, fakes, SandboxRegistry(), OfficialRegistry(), fakes),
                               http_transport=httpx.MockTransport(handler)))

@@ -14,6 +14,8 @@ independente continua a ser necessário antes de produção.
 | Decisão por uma só pessoa | Regra dos quatro olhos; quem propõe não confirma | `test_four_eyes_...`, `test_proposer_cannot_confirm_own_proposal` |
 | Adulteração de registos | Auditoria encadeada por hash, verificável | `test_audit_chain_detects_tampering` |
 | Dados em repouso | Imagens e segredos cifrados com chave por instituição | `test_images_are_encrypted_at_rest` |
+| Concorrência | Cadeia de auditoria correcta com escritas paralelas (PostgreSQL real); pedidos simultâneos com a mesma `Idempotency-Key` criam um só caso | `tests/test_postgres.py` |
+| Rotação da chave mestra | Chaves múltiplas, recifragem atómica, idempotente, com verificação de que a chave antiga deixa de decifrar | `tests/test_rotation.py` |
 | SSRF por webhook | `https` obrigatório, destinos privados bloqueados na criação **e** no envio | `test_webhook_url_guard...`, `test_delivery_rechecks_url...` |
 | Webhooks forjados / repetidos | Assinatura HMAC com tempo; sem dados pessoais no corpo | `test_webhook_signature_roundtrip`, `test_webhook_delivered_and_signed` |
 | Imagens-bomba e ficheiros enormes | Limite de bytes, de píxeis (lidos do cabeçalho antes de descodificar), de fotogramas e do corpo | `test_decompression_bomb_...`, `test_oversized_liveness_frame...` |
@@ -28,8 +30,8 @@ independente continua a ser necessário antes de produção.
 2. **Prova de vida contra deepfakes e câmaras virtuais.** Só trava fotografias, ecrãs parados e repetições antigas (ver README).
 3. **Calibração do OCR, da comparação facial e da prova de vida** com dados reais, e **taxas medidas** de falsa aceitação e
    falsa rejeição. Sem isto os limiares são suposições.
-4. **Rotação da chave mestra** (ver `operations.md`).
-5. **Migrações de base de dados (Alembic)** e teste em PostgreSQL (o ambiente de desenvolvimento usou SQLite).
+4. **Chave mestra guardada em KMS/HSM.** A rotação existe, mas a chave continua a vir de uma variável de ambiente; um HSM/KMS evitaria que o processo a veja.
+5. **PostgreSQL em produção**: a suite corre em PostgreSQL embebido e as migrações estão testadas, mas faltam testes de carga, de volume (milhões de casos) e de recuperação de cópias.
 6. **Limites partilhados entre réplicas** (Redis).
 7. **Sessões do painel**: sem ligação ao IP nem ao dispositivo; tokens só em memória no browser. Considerar SSO.
 8. **Conformidade legal**: localização dos dados, retenção, consentimento, relação com o regulador financeiro. O código aplica

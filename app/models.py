@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -35,7 +35,9 @@ class Tenant(Base):
 
 class Verification(Base):
     __tablename__ = "verifications"
-    __table_args__ = (UniqueConstraint("tenant_id", "idempotency_key", name="uq_tenant_idem"),)
+    __table_args__ = (UniqueConstraint("tenant_id", "idempotency_key", name="uq_tenant_idem"),
+                      Index("ix_verif_tenant_created", "tenant_id", "created_at"),   # listagem por instituicao
+                      Index("ix_verif_created", "created_at"))                       # listagem global do painel
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
     external_ref: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -73,6 +75,7 @@ class Asset(Base):
 class AuditEvent(Base):
     """Log append-only encadeado por hash (uma cadeia por tenant)."""
     __tablename__ = "audit_events"
+    __table_args__ = (Index("ix_audit_tenant_id_id", "tenant_id", "id"),)           # ultimo evento da cadeia de cada tenant
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     tenant_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     verification_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)

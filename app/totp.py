@@ -8,6 +8,10 @@ import time
 from urllib.parse import quote
 
 
+def _now() -> float:
+    return time.time()   # ponto unico para os testes congelarem o relogio
+
+
 def new_secret() -> str:
     return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
 
@@ -24,7 +28,7 @@ def verify(secret: str, code: str, last_step: int = 0, now: float | None = None,
     """Devolve o passo aceite, ou None. Rejeita passos ja usados (anti-replay)."""
     if not (code.isdigit() and len(code) == 6):
         return None
-    current = int((now if now is not None else time.time()) // period)
+    current = int((now if now is not None else _now()) // period)
     for step in range(current - window, current + window + 1):
         if step > last_step and hmac.compare_digest(code_at(secret, step), code):
             return step

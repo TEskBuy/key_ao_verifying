@@ -2455,6 +2455,54 @@
           }
         }
       }
+    },
+    "/admin/keys/status": {
+      "get": {
+        "tags": [
+          "Administração (interno)"
+        ],
+        "summary": "Estado da rotação da chave mestra (só leitura)",
+        "description": "Quantos itens ainda dependem de uma chave anterior. A recifragem faz-se por linha de comandos: `python -m app.rekey rekey`.",
+        "operationId": "keys_status_admin_keys_status_get",
+        "parameters": [
+          {
+            "name": "x-admin-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
